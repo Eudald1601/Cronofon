@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cronòfon</title>
+<meta name="description" content="Joc musical per a grups: escolteu una cançó i col·loqueu-la a la vostra línia del temps segons l'any. Els jugadors entren escanejant un QR amb el mòbil.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Work+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: festa de saló, sorollosa i alegre, com una botiga de discos de barri
+   IDEA: un tocadiscos i una tira de cartes de cartró amb l'any imprès ben gros
+   PICTURE: un vinil gran que gira mentre sona i es converteix en la carta revelada
+   COLOUR and TYPE: vermell tomàquet dominant, negre tinta, groc d'etiqueta; Bowlby One per anys i títols, Work Sans per al text
+   LAYOUT: pantalla gran amb disc + marcador i línia del temps a sota; mòbil en una columna amb el botó fix a baix */
+:root{--bg:#e8412c;--ink:#1a1110;--card:#fffaf4;--cink:#1a1110;--muted:rgba(26,17,16,.72);--line:rgba(26,17,16,.22);--acc:#ffd23f;--ok:#14843f;--ko:#1a1110}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1d1412;--ink:#f6ece6;--card:#2d201c;--cink:#f6ece6;--muted:rgba(246,236,230,.7);--line:rgba(246,236,230,.18);--ko:#ff6a4d;--ok:#4cd685}}
+:root[data-theme=dark]{--bg:#1d1412;--ink:#f6ece6;--card:#2d201c;--cink:#f6ece6;--muted:rgba(246,236,230,.7);--line:rgba(246,236,230,.18);--ko:#ff6a4d;--ok:#4cd685}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Work Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.yr,.card b,.code b,.logo{font-family:"Bowlby One","Arial Black",sans-serif;font-weight:400;line-height:1.05;margin:0}
+h2{font-size:clamp(26px,3.4vw,40px);text-wrap:balance}
+h3{font-size:18px;margin-bottom:10px}
+p{margin:.4em 0}
+.small{font-size:14px;color:var(--muted)}
+button,select,input,textarea{font:inherit;font-size:16px}
+button{min-height:44px;padding:10px 18px;border-radius:999px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+button.pri{background:var(--acc);color:#1a1110;border-color:#1a1110}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+input,select,textarea{border:2px solid var(--ink);border-radius:12px;padding:10px 12px;background:var(--card);color:var(--cink);width:100%}
+.big{font-size:19px;padding:14px 28px}
+.logo{font-size:clamp(44px,7vw,84px);letter-spacing:-.01em}
+.logo.sm{font-size:24px}
+.top{padding:clamp(24px,4vw,48px) max(5vw,16px) 8px}
+.tag{font-size:18px;font-weight:600}
+.panel{background:var(--card);color:var(--cink);border-radius:22px;padding:22px;box-shadow:0 6px 0 var(--line)}
+.panel h2{font-size:24px;margin-bottom:12px}
+.setup{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr) minmax(0,1fr);gap:20px;padding:16px max(5vw,16px) 48px;align-items:start}
+.setup .go{grid-column:1/-1;justify-self:center}
+.join{text-align:center}
+.qr{display:block;width:100%;max-width:240px;margin:0 auto;image-rendering:pixelated;background:#fff;border-radius:12px}
+.code b{font-size:34px;letter-spacing:.06em}
+.plist{list-style:none;margin:0 0 14px;padding:0}
+.plist li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-weight:600}
+.plist .empty{color:var(--muted);font-weight:400}
+.plist .x{margin-left:auto;min-height:36px;padding:2px 12px;background:transparent;color:var(--cink);border-color:var(--line)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}
+.dot.on{background:var(--ok)}
+.add{display:flex;gap:8px}.add button{flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{min-height:40px;padding:6px 14px;background:transparent;color:var(--cink);border-color:var(--line)}
+.chip.on{background:var(--cink);color:var(--card);border-color:var(--cink)}
+.row{display:flex;align-items:center;gap:10px;margin:10px 0}
+.row select{width:auto}.row input[type=checkbox]{width:22px;height:22px}
+details summary{cursor:pointer;font-weight:700;padding:8px 0}
+code{background:var(--line);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.warn{background:var(--acc);color:#1a1110;border-radius:12px;padding:10px 14px;font-size:14px;text-align:left}
+/* partida */
+.bar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:14px max(4vw,16px)}
+.mini{display:flex;align-items:center;gap:10px;margin-left:auto;font-weight:600}
+.mini img{width:64px;height:64px;image-rendering:pixelated;background:#fff;border-radius:8px}
+.game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:24px;padding:8px max(4vw,16px) 20px}
+.stage{display:flex;align-items:center;gap:clamp(18px,4vw,48px)}
+.disc{flex:none;width:clamp(180px,28vw,340px);aspect-ratio:1;border-radius:50%;position:relative;display:grid;place-items:center;
+ background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.22),transparent 42%),repeating-radial-gradient(circle,#141010 0 2px,#221b19 2px 4px);
+ box-shadow:0 14px 0 rgba(0,0,0,.22),inset 0 0 0 6px #0d0a09}
+.disc .label{width:40%;aspect-ratio:1;border-radius:50%;background:var(--acc);color:#1a1110;display:grid;place-items:center;overflow:hidden;font-family:"Bowlby One",sans-serif;font-size:clamp(28px,4vw,52px);box-shadow:inset 0 0 0 4px rgba(0,0,0,.15)}
+.disc.rev .label{width:62%}
+.disc .label img{width:100%;height:100%;object-fit:cover}
+.disc.spin{animation:spin 2.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.disc.spin{animation:none}}
+.info{flex:1}
+.kicker{font-weight:700;font-size:18px;margin-bottom:6px}
+.kicker.ok{color:var(--ok)}.kicker.ko{color:var(--ko)}
+.yr{font-size:clamp(64px,10vw,120px);letter-spacing:-.02em}
+.song{font-size:20px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.score{background:var(--card);color:var(--cink);border-radius:22px;padding:18px;align-self:start}
+.score ol{list-style:none;margin:0;padding:0}
+.score li{padding:9px 0;border-bottom:1px solid var(--line)}
+.score li.cur{font-weight:700}
+.score .nm{display:flex;justify-content:space-between;gap:8px}
+.meter{height:8px;border-radius:9px;background:var(--line);margin-top:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--bg)}
+:root[data-theme=dark] .meter i{background:#e8412c}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .meter i{background:#e8412c}}
+.tok{white-space:nowrap;font-size:14px;color:var(--muted)}
+.tlwrap{padding:4px max(4vw,16px) 36px}
+.tl{display:flex;gap:8px}
+.tl.h{overflow-x:auto;padding:6px 2px 14px;scroll-snap-type:x proximity}
+.tl.v{flex-direction:column}
+.card{flex:none;background:var(--card);color:var(--cink);border-radius:16px;padding:12px 14px;box-shadow:0 5px 0 var(--line);display:flex;flex-direction:column;scroll-snap-align:center}
+.tl.h .card{width:150px}
+.card b{font-size:34px;color:#e8412c}
+.card span{font-weight:700;line-height:1.25;margin-top:4px}
+.card small{color:var(--muted);font-size:13px}
+.card.new{outline:4px solid var(--acc)}
+.slot{flex:none;border:2px dashed var(--ink);background:transparent;color:var(--ink);border-radius:16px;font-size:14px;padding:6px 10px}
+.tl.h .slot{width:52px;min-height:110px}
+.slot.on{background:var(--acc);color:#1a1110;border-style:solid;border-color:#1a1110}
+.slot.on::after{content:" aquí"}
+/* mòbil */
+.phone{max-width:560px;margin:0 auto;padding:18px 16px 140px;display:flex;flex-direction:column;gap:18px}
+.pbar{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600;font-size:14px}
+.ptop{background:var(--card);color:var(--cink);border-radius:22px;padding:20px}
+.ptop h2{font-size:28px}
+.rcard{display:flex;flex-direction:column;margin-top:8px}
+.rcard b{font-family:"Bowlby One",sans-serif;font-weight:400;font-size:56px;line-height:1;color:#e8412c}
+.rcard span{font-weight:700;font-size:19px}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:var(--bg);display:flex;flex-direction:column;gap:8px;align-items:center;box-shadow:0 -8px 20px rgba(0,0,0,.12)}
+.dock button{width:100%;max-width:528px}
+.tl.v .slot{width:100%;min-height:48px}
+.join-form{display:flex;flex-direction:column;gap:12px}
+.join-form label{font-weight:700}
+@media (max-width:900px){.setup{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.join{grid-column:1/-1}.game{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.setup{grid-template-columns:minmax(0,1fr)}.stage{flex-direction:column;text-align:center}.btns{justify-content:center}.mini img{display:none}}
+</style>
+</head>
+<body>
+<div id="app"><p style="padding:24px">Carregant Cronòfon…</p></div>
+<audio id="aud" preload="auto"></audio>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+// any | idioma (en=internacional, es=castellà, ca=català) | artista | títol
+const RAW = `
+1954|en|Bill Haley & His Comets|Rock Around the Clock
+1957|en|Elvis Presley|Jailhouse Rock
+1958|en|Chuck Berry|Johnny B. Goode
+1961|en|Ben E. King|Stand by Me
+1961|en|Ray Charles|Hit the Road Jack
+1963|en|The Beatles|Twist and Shout
+1964|en|The Animals|The House of the Rising Sun
+1964|en|The Kinks|You Really Got Me
+1965|en|The Rolling Stones|(I Can't Get No) Satisfaction
+1965|en|Bob Dylan|Like a Rolling Stone
+1965|en|The Beatles|Help!
+1966|en|The Beach Boys|Good Vibrations
+1966|en|Nancy Sinatra|These Boots Are Made for Walkin'
+1966|en|The Monkees|I'm a Believer
+1966|en|The Rolling Stones|Paint It Black
+1967|en|Aretha Franklin|Respect
+1967|en|Louis Armstrong|What a Wonderful World
+1967|en|The Doors|Light My Fire
+1967|en|Marvin Gaye & Tammi Terrell|Ain't No Mountain High Enough
+1968|en|The Beatles|Hey Jude
+1968|en|Otis Redding|(Sittin' On) The Dock of the Bay
+1969|en|Elvis Presley|Suspicious Minds
+1969|en|Frank Sinatra|My Way
+1969|en|The Jackson 5|I Want You Back
+1970|en|Elton John|Your Song
+1971|en|John Lennon|Imagine
+1971|en|Marvin Gaye|What's Going On
+1971|en|Led Zeppelin|Stairway to Heaven
+1972|en|Stevie Wonder|Superstition
+1972|en|Elton John|Rocket Man
+1974|en|ABBA|Waterloo
+1974|en|Lynyrd Skynyrd|Sweet Home Alabama
+1974|en|Carl Douglas|Kung Fu Fighting
+1975|en|Queen|Bohemian Rhapsody
+1975|en|Bruce Springsteen|Born to Run
+1975|en|ABBA|Mamma Mia
+1976|en|ABBA|Dancing Queen
+1976|en|Eagles|Hotel California
+1977|en|Bee Gees|Stayin' Alive
+1977|en|Fleetwood Mac|Dreams
+1977|en|David Bowie|Heroes
+1977|en|Donna Summer|I Feel Love
+1977|en|Queen|We Will Rock You
+1977|en|Electric Light Orchestra|Mr. Blue Sky
+1978|en|Gloria Gaynor|I Will Survive
+1978|en|Village People|Y.M.C.A.
+1978|en|Boney M.|Rasputin
+1978|en|Earth, Wind & Fire|September
+1978|en|Queen|Don't Stop Me Now
+1978|en|Blondie|Heart of Glass
+1978|en|Chic|Le Freak
+1979|en|Pink Floyd|Another Brick in the Wall, Pt. 2
+1979|en|AC/DC|Highway to Hell
+1979|en|The Clash|London Calling
+1979|en|Supertramp|The Logical Song
+1980|en|Queen|Another One Bites the Dust
+1980|en|Kool & the Gang|Celebration
+1981|en|Journey|Don't Stop Believin'
+1981|en|Queen & David Bowie|Under Pressure
+1981|en|Phil Collins|In the Air Tonight
+1981|en|Kim Wilde|Kids in America
+1982|en|Survivor|Eye of the Tiger
+1982|en|Toto|Africa
+1982|en|Michael Jackson|Billie Jean
+1982|en|Duran Duran|Hungry Like the Wolf
+1983|en|The Police|Every Breath You Take
+1983|en|Cyndi Lauper|Girls Just Want to Have Fun
+1983|en|Bonnie Tyler|Total Eclipse of the Heart
+1983|en|Eurythmics|Sweet Dreams (Are Made of This)
+1983|en|New Order|Blue Monday
+1983|en|Irene Cara|Flashdance... What a Feeling
+1984|en|Prince|Purple Rain
+1984|en|Madonna|Like a Virgin
+1984|en|Wham!|Wake Me Up Before You Go-Go
+1984|en|Wham!|Last Christmas
+1984|en|Bruce Springsteen|Born in the U.S.A.
+1984|en|Kenny Loggins|Footloose
+1985|en|a-ha|Take On Me
+1985|en|Tears for Fears|Everybody Wants to Rule the World
+1985|en|Dire Straits|Money for Nothing
+1985|en|Simple Minds|Don't You (Forget About Me)
+1985|en|Kate Bush|Running Up That Hill
+1986|en|Europe|The Final Countdown
+1986|en|Bon Jovi|Livin' on a Prayer
+1987|en|Whitney Houston|I Wanna Dance with Somebody
+1987|en|Guns N' Roses|Sweet Child o' Mine
+1987|en|Rick Astley|Never Gonna Give You Up
+1987|en|U2|With or Without You
+1987|en|Michael Jackson|Bad
+1989|en|Madonna|Like a Prayer
+1990|en|Depeche Mode|Enjoy the Silence
+1991|en|Nirvana|Smells Like Teen Spirit
+1991|en|R.E.M.|Losing My Religion
+1991|en|Bryan Adams|(Everything I Do) I Do It for You
+1991|en|Michael Jackson|Black or White
+1992|en|Whitney Houston|I Will Always Love You
+1992|en|Radiohead|Creep
+1992|en|Snap!|Rhythm Is a Dancer
+1993|en|Haddaway|What Is Love
+1994|en|The Cranberries|Zombie
+1994|en|Mariah Carey|All I Want for Christmas Is You
+1995|en|Oasis|Wonderwall
+1995|en|Coolio|Gangsta's Paradise
+1995|en|Alanis Morissette|You Oughta Know
+1996|en|Spice Girls|Wannabe
+1996|en|Fugees|Killing Me Softly
+1997|en|Celine Dion|My Heart Will Go On
+1997|en|Aqua|Barbie Girl
+1997|en|Blur|Song 2
+1997|en|The Verve|Bitter Sweet Symphony
+1998|en|Britney Spears|...Baby One More Time
+1998|en|Eiffel 65|Blue (Da Ba Dee)
+1999|en|Backstreet Boys|I Want It That Way
+1999|en|Ricky Martin|Livin' la Vida Loca
+1999|en|TLC|No Scrubs
+1999|en|Red Hot Chili Peppers|Californication
+1999|en|Lou Bega|Mambo No. 5
+2000|en|Coldplay|Yellow
+2000|en|Daft Punk|One More Time
+2000|en|Britney Spears|Oops!... I Did It Again
+2001|en|Kylie Minogue|Can't Get You Out of My Head
+2001|en|Shakira|Whenever, Wherever
+2001|en|Alicia Keys|Fallin'
+2002|en|Eminem|Lose Yourself
+2002|en|Avril Lavigne|Complicated
+2003|en|Beyoncé|Crazy in Love
+2003|en|OutKast|Hey Ya!
+2003|en|The White Stripes|Seven Nation Army
+2003|en|The Killers|Mr. Brightside
+2003|en|Linkin Park|Numb
+2004|en|Franz Ferdinand|Take Me Out
+2005|en|Gorillaz|Feel Good Inc.
+2006|en|Shakira|Hips Don't Lie
+2006|en|Gnarls Barkley|Crazy
+2006|en|Amy Winehouse|Rehab
+2006|en|Justin Timberlake|SexyBack
+2006|en|Nelly Furtado|Maneater
+2007|en|Rihanna|Umbrella
+2007|en|Mika|Grace Kelly
+2007|en|Leona Lewis|Bleeding Love
+2008|en|Coldplay|Viva la Vida
+2008|en|Lady Gaga|Poker Face
+2008|en|Kings of Leon|Sex on Fire
+2008|en|Katy Perry|I Kissed a Girl
+2008|en|Duffy|Mercy
+2009|en|The Black Eyed Peas|I Gotta Feeling
+2010|en|Adele|Rolling in the Deep
+2010|en|Bruno Mars|Just the Way You Are
+2011|en|Adele|Someone Like You
+2011|en|Gotye|Somebody That I Used to Know
+2011|en|Carly Rae Jepsen|Call Me Maybe
+2011|en|LMFAO|Party Rock Anthem
+2011|en|Pitbull|Give Me Everything
+2012|en|PSY|Gangnam Style
+2012|en|Imagine Dragons|Radioactive
+2013|en|Pharrell Williams|Happy
+2013|en|Daft Punk|Get Lucky
+2013|en|Avicii|Wake Me Up
+2013|en|Lorde|Royals
+2013|en|Hozier|Take Me to Church
+2014|en|Mark Ronson|Uptown Funk
+2014|en|Taylor Swift|Shake It Off
+2014|en|Sia|Chandelier
+2015|en|Major Lazer & DJ Snake|Lean On
+2015|en|Drake|Hotline Bling
+2017|en|Ed Sheeran|Shape of You
+2017|en|Dua Lipa|New Rules
+2017|en|Camila Cabello|Havana
+2018|en|Lady Gaga & Bradley Cooper|Shallow
+2019|en|Billie Eilish|bad guy
+2019|en|The Weeknd|Blinding Lights
+2020|en|Dua Lipa|Levitating
+2020|en|Glass Animals|Heat Waves
+2020|en|The Weeknd|Save Your Tears
+2021|en|Olivia Rodrigo|drivers license
+2021|en|Ed Sheeran|Bad Habits
+2021|en|Lil Nas X|MONTERO (Call Me By Your Name)
+2022|en|Harry Styles|As It Was
+2022|en|Taylor Swift|Anti-Hero
+2023|en|Miley Cyrus|Flowers
+2024|en|Sabrina Carpenter|Espresso
+2024|en|Billie Eilish|BIRDS OF A FEATHER
+2024|en|Lady Gaga & Bruno Mars|Die With A Smile
+1966|es|Raphael|Yo soy aquel
+1966|es|Los Bravos|Black Is Black
+1968|es|Massiel|La, la, la
+1971|es|Joan Manuel Serrat|Mediterráneo
+1971|es|Peret|Borriquito
+1972|es|Nino Bravo|Libre
+1973|es|Mocedades|Eres tú
+1978|es|Camilo Sesto|Vivir así es morir de amor
+1980|es|Nacha Pop|La chica de ayer
+1981|es|Los Secretos|Déjame
+1983|es|Loquillo y los Trogloditas|Cadillac solitario
+1984|es|Radio Futura|Escuela de calor
+1984|es|La Unión|Lobo hombre en París
+1985|es|Hombres G|Devuélveme a mi chica
+1986|es|Mecano|Hijo de la luna
+1986|es|Alaska y Dinarama|¿A quién le importa?
+1986|es|Duncan Dhu|En algún lugar
+1987|es|Gabinete Caligari|Camino Soria
+1990|es|Héroes del Silencio|Entre dos tierras
+1991|es|Celtas Cortos|20 de abril
+1993|es|Los Rodríguez|Sin documentos
+1995|es|Shakira|Estoy aquí
+1995|es|Enrique Iglesias|Experiencia religiosa
+1996|es|Jarabe de Palo|La flaca
+1997|es|Alejandro Sanz|Corazón partío
+1998|es|Ricky Martin|La copa de la vida
+1998|es|Manolo García|Pájaros de barro
+1999|es|Estopa|La raja de tu falda
+1999|es|Joaquín Sabina|19 días y 500 noches
+2001|es|Manu Chao|Me gustas tú
+2002|es|Las Ketchup|Aserejé
+2002|es|Amaral|Sin ti no soy nada
+2002|es|David Bisbal|Ave María
+2003|es|La Oreja de Van Gogh|Rosas
+2003|es|Fito & Fitipaldis|Soldadito marinero
+2004|es|Juanes|La camisa negra
+2004|es|Daddy Yankee|Gasolina
+2005|es|El Canto del Loco|Zapatillas
+2008|es|Vetusta Morla|Copenhague
+2010|es|Pablo Alborán|Solamente tú
+2014|es|Enrique Iglesias|Bailando
+2017|es|Luis Fonsi|Despacito
+2017|es|J Balvin & Willy William|Mi Gente
+2018|es|Rosalía|MALAMENTE
+2020|es|C. Tangana|Tú Me Dejaste De Querer
+2020|es|Bad Bunny & Jhay Cortez|Dákiti
+2022|es|Bad Bunny|Tití Me Preguntó
+2022|es|Rosalía|DESPECHÁ
+2022|es|Bizarrap & Quevedo|Quevedo: Bzrp Music Sessions, Vol. 52
+2023|es|Bizarrap & Shakira|Shakira: Bzrp Music Sessions, Vol. 53
+1968|ca|Lluís Llach|L'estaca
+1989|ca|Sopa de Cabra|L'Empordà
+1990|ca|Sau|Boig per tu
+1997|ca|Els Pets|Bon dia
+2008|ca|Manel|Al mar!
+2011|ca|Manel|Benvolgut
+2011|ca|Els Catarres|Jenifer
+2023|ca|Rosalía|Milionària
+`;
+
+const $ = s => document.querySelector(s);
+const app = $('#app'), aud = $('#aud');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const shuffle = a => { for(let i = a.length - 1; i > 0; i--){ const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const parse = txt => String(txt || '').split('\n').map(l => l.split('|').map(x => x.trim()))
+  .filter(p => p.length >= 4 && /^\d{4}$/.test(p[0]) && p[2] && p[3])
+  .map(([y, l, a, t]) => ({ y: +y, l: (l || 'en').toLowerCase(), a, t }));
+const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const SONGS = parse(RAW);
+const LANGS = { en: 'Internacional', es: 'Castellà', ca: 'Català' };
+const DECS = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
+const PREFIX = 'cronofon-v1-';
+const room = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+const ROLE = room ? 'phone' : 'host';
+
+function qrImg(text, cell){
+  if(!window.qrcode) return '';
+  try{ const q = qrcode(0, 'M'); q.addData(text); q.make(); return `<img class="qr" alt="Codi QR per entrar a la sala" src="${q.createDataURL(cell, 2)}">`; }
+  catch(e){ return ''; }
+}
+function tl(cards, interactive, sel, dir, hi){
+  let h = '';
+  for(let i = 0; i <= cards.length; i++){
+    if(interactive) h += `<button class="slot${sel === i ? ' on' : ''}" data-slot="${i}" aria-label="Col·loca-la a la posició ${i + 1}">${sel === i ? '' : (dir === 'v' ? 'Aquí?' : '+')}</button>`;
+    if(i < cards.length){ const c = cards[i]; h += `<div class="card${hi && c.y === hi.y && c.t === hi.t ? ' new' : ''}"><b>${esc(c.y)}</b><span>${esc(c.t)}</span><small>${esc(c.a)}</small></div>`; }
+  }
+  return `<div class="tl ${dir}">${h}</div>`;
+}
+
+/* ---------------- AMFITRIÓ (pantalla gran) ---------------- */
+const S = {
+  phase: 'setup', code: '', net: 'wait', players: [], turn: 0, sel: -1,
+  target: LS.get('cf.target', 10), decs: new Set(LS.get('cf.decs', DECS)), langs: new Set(LS.get('cf.langs', ['en', 'es', 'ca'])),
+  custom: LS.get('cf.custom', ''), onlyCustom: LS.get('cf.only', false),
+  deck: [], cur: null, reveal: null, winner: null, playing: false, msg: '', draft: '', fails: 0
+};
+let peer = null;
+const joinUrl = () => location.origin + location.pathname + '?sala=' + S.code;
+const curP = () => S.players[S.turn];
+const save = () => { LS.set('cf.target', S.target); LS.set('cf.decs', [...S.decs]); LS.set('cf.langs', [...S.langs]); LS.set('cf.custom', S.custom); LS.set('cf.only', S.onlyCustom); };
+function pool(){
+  const cus = parse(S.custom);
+  if(S.onlyCustom) return cus;
+  return SONGS.filter(s => S.decs.has(Math.floor(s.y / 10) * 10) && S.langs.has(s.l)).concat(cus);
+}
+
+function hostNet(){
+  if(!window.Peer){ S.net = 'nolib'; render(); return; }
+  S.code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.random() * 32 | 0]).join('');
+  peer = new Peer(PREFIX + S.code.toLowerCase());
+  peer.on('open', () => { S.net = 'on'; render(); });
+  peer.on('error', e => {
+    if(e.type === 'unavailable-id'){ peer.destroy(); hostNet(); return; }
+    if(e.type !== 'peer-unavailable'){ S.net = 'err'; render(); }
+  });
+  peer.on('disconnected', () => { setTimeout(() => { try{ peer.reconnect(); }catch(e){} }, 1500); });
+  peer.on('connection', c => {
+    c.on('data', d => onMsg(c, d));
+    c.on('close', () => { const p = S.players.find(p => p.conn === c); if(p){ p.online = false; p.conn = null; render(); } });
+  });
+}
+function onMsg(c, d){
+  if(!d || typeof d !== 'object') return;
+  if(d.t === 'hello'){
+    const id = String(d.id || '').slice(0, 40) || rid();
+    const name = String(d.name || '').replace(/\s+/g, ' ').trim().slice(0, 18) || 'Jugador';
+    let p = S.players.find(p => p.id === id);
+    if(!p){
+      if(S.players.length >= 12){ try{ c.send({ t: 'full' }); }catch(e){} return; }
+      p = { id, name, cards: [], tokens: 2, local: false };
+      if(S.phase !== 'setup' && S.deck.length) p.cards = [S.deck.pop()];
+      S.players.push(p);
+    }
+    p.name = name; p.conn = c; p.online = true;
+    render(); sync(); return;
+  }
+  const p = S.players.find(p => p.conn === c);
+  if(!p || p !== curP() || S.phase !== 'play') return;
+  if(d.t === 'place'){ const i = Math.round(+d.idx); if(i >= 0 && i <= p.cards.length) place(i); }
+  if(d.t === 'skip') skip();
+}
+function pub(){
+  return {
+    phase: S.phase, target: S.target, turn: S.turn, winner: S.winner,
+    reveal: S.phase === 'reveal' || S.phase === 'end' ? S.reveal : null,
+    players: S.players.map(p => ({ id: p.id, name: p.name, tokens: p.tokens, local: p.local, online: !!(p.local || p.online), cards: p.cards.map(c => ({ y: c.y, a: c.a, t: c.t })) }))
+  };
+}
+function sync(){
+  const msg = { t: 'state', s: pub() };
+  for(const p of S.players) if(p.conn && p.conn.open){ try{ p.conn.send(msg); }catch(e){} }
+}
+
+let jn = 0;
+function jsonp(url, ms){
+  return new Promise(res => {
+    const cb = '__cf' + (++jn), sc = document.createElement('script');
+    let tm;
+    const done = v => { window[cb] = () => {}; sc.remove(); clearTimeout(tm); res(v); };
+    tm = setTimeout(() => done(null), ms);
+    window[cb] = d => done(d);
+    sc.onerror = () => done(null);
+    sc.src = url + '&callback=' + cb;
+    document.head.appendChild(sc);
+  });
+}
+async function findPreview(s){
+  const d = await jsonp('https://itunes.apple.com/search?media=music&entity=song&limit=15&country=ES&term=' + encodeURIComponent(s.a + ' ' + s.t), 8000);
+  if(!d || !Array.isArray(d.results)) return null;
+  const na = norm(s.a).split(' ').filter(w => w.length > 2 && w !== 'the')[0] || norm(s.a);
+  const nt = norm(s.t).split(' ').slice(0, 2).join(' ');
+  const ok = d.results.filter(r => r.previewUrl && /^https:/.test(r.previewUrl));
+  const r = ok.find(r => norm(r.artistName).includes(na) && norm(r.trackName).includes(nt)) || ok.find(r => norm(r.artistName).includes(na));
+  if(!r) return null;
+  const art = String(r.artworkUrl100 || '');
+  return { url: r.previewUrl, art: /^https:/.test(art) ? art.replace('100x100', '400x400') : '' };
+}
+
+function startGame(){
+  const p = pool();
+  if(p.length < S.players.length + 4){ S.msg = 'Hi ha massa poques cançons amb aquests filtres. Afegiu-ne més.'; render(); return; }
+  save();
+  S.deck = shuffle(p.slice());
+  for(const pl of S.players){ pl.cards = [S.deck.pop()]; pl.tokens = 2; }
+  S.turn = Math.random() * S.players.length | 0; S.winner = null; S.reveal = null; S.msg = '';
+  nextSong();
+}
+async function nextSong(){
+  aud.pause(); S.sel = -1; S.cur = null; S.phase = 'load'; render(); sync();
+  let tries = 0;
+  while(S.deck.length && tries < 8){
+    const s = S.deck.pop(); tries++;
+    const r = await findPreview(s);
+    if(S.phase !== 'load') return;
+    if(r){ S.cur = { ...s, ...r }; S.phase = 'play'; S.fails = 0; render(); sync(); playCur(); return; }
+  }
+  if(!S.deck.length){ endByCount(); return; }
+  S.phase = 'error'; render(); sync();
+}
+function playCur(){ if(!S.cur) return; aud.src = S.cur.url; aud.currentTime = 0; aud.play().catch(() => { S.playing = false; render(); }); }
+function place(i){
+  const p = curP(), s = S.cur, c = p.cards;
+  const ok = (i === 0 || c[i - 1].y <= s.y) && (i === c.length || s.y <= c[i].y);
+  if(ok){ c.push({ y: s.y, a: s.a, t: s.t }); c.sort((a, b) => a.y - b.y); }
+  S.reveal = { song: { y: s.y, a: s.a, t: s.t, art: s.art }, ok, pid: p.id, bonus: false };
+  if(ok && c.length >= S.target) S.winner = p.id;
+  S.phase = 'reveal'; S.sel = -1; render(); sync();
+}
+function skip(){ const p = curP(); if(p.tokens < 1) return; p.tokens--; nextSong(); }
+function advance(){
+  if(S.winner){ S.phase = 'end'; aud.pause(); render(); sync(); return; }
+  S.turn = (S.turn + 1) % S.players.length; nextSong();
+}
+function endByCount(){
+  const best = S.players.slice().sort((a, b) => b.cards.length - a.cards.length)[0];
+  S.winner = best ? best.id : null; S.phase = 'end'; aud.pause(); render(); sync();
+}
+
+function netMsg(){
+  if(location.protocol === 'file:') return `<p class="warn">Ara l'obres com un fitxer local. Perquè els mòbils hi puguin entrar, cal penjar aquesta pàgina a internet (per exemple, a GitHub Pages o Netlify).</p>`;
+  if(S.net === 'nolib') return `<p class="warn">No s'ha pogut carregar el sistema de connexió. Comprova internet i recarrega. També podeu jugar sense mòbils, afegint els jugadors aquí.</p>`;
+  if(S.net === 'err') return `<p class="warn">S'ha perdut la connexió amb el servidor de sales. Recarrega la pàgina si els mòbils no poden entrar.</p>`;
+  return S.net === 'on' ? '<p class="small">Sala oberta. Escanegeu el QR amb la càmera del mòbil.</p>' : '<p class="small">Obrint la sala…</p>';
+}
+const chip = (k, v, on, label) => `<button class="chip${on ? ' on' : ''}" data-act="${k}" data-v="${esc(v)}" aria-pressed="${on}">${esc(label)}</button>`;
+
+function setupView(){
+  const n = pool().length;
+  return `<header class="top"><h1 class="logo">Cronòfon</h1><p class="tag">Escolteu la cançó, endevineu l'any i ordeneu-la a la vostra línia del temps.</p></header>
+  <main class="setup">
+    <section class="panel join">
+      <h2>Escanegeu per entrar</h2>
+      ${S.code ? qrImg(joinUrl(), 7) : ''}
+      <p class="code">Sala <b>${esc(S.code || '····')}</b></p>
+      ${netMsg()}
+      ${S.code ? '<button class="ghost" data-act="copy">Copia l\'enllaç</button>' : ''}
+    </section>
+    <section class="panel">
+      <h2>Jugadors (${S.players.length})</h2>
+      <ul class="plist">${S.players.map(p => `<li><i class="dot ${p.local || p.online ? 'on' : ''}"></i>${esc(p.name)}${p.local ? ' <small class="small">sense mòbil</small>' : ''}<button class="x" data-act="rm" data-id="${esc(p.id)}" aria-label="Treu ${esc(p.name)}">×</button></li>`).join('') || '<li class="empty">Encara no hi ha ningú. Escanegeu el QR!</li>'}</ul>
+      <form class="add" data-form="add"><input id="addname" placeholder="Jugador sense mòbil" maxlength="18" value="${esc(S.draft)}" aria-label="Nom del jugador sense mòbil"><button>Afegeix</button></form>
+    </section>
+    <section class="panel">
+      <h2>Cançons</h2>
+      <div class="chips">${DECS.map(d => chip('dec', d, S.decs.has(d), 'Anys ' + String(d).slice(2))).join('')}</div>
+      <div class="chips">${Object.entries(LANGS).map(([k, v]) => chip('lang', k, S.langs.has(k), v)).join('')}</div>
+      <label class="row">Cartes per guanyar <select id="target">${[5, 7, 10, 12].map(x => `<option ${x == S.target ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <details${S.custom ? ' open' : ''}><summary>Afegeix les vostres cançons</summary>
+        <p class="small">Una per línia: <code>any | idioma | artista | títol</code></p>
+        <textarea id="custom" rows="5" placeholder="1997 | ca | Els Pets | Bon dia">${esc(S.custom)}</textarea>
+        <label class="row"><input type="checkbox" id="only" ${S.onlyCustom ? 'checked' : ''}> Juga només amb aquestes</label>
+      </details>
+      <p class="small">${n} cançons disponibles</p>
+    </section>
+    ${S.msg ? `<p class="warn" style="grid-column:1/-1">${esc(S.msg)}</p>` : ''}
+    <button class="big pri go" data-act="start" ${S.players.length ? '' : 'disabled'}>Comença la partida</button>
+  </main>`;
+}
+function gameView(){
+  const p = curP(), ph = S.phase, r = S.reveal;
+  const win = S.players.find(x => x.id === S.winner);
+  let label = '?', info = '';
+  if(ph === 'load') info = `<p class="kicker">Torn de ${esc(p.name)}</p><h2>Buscant cançó…</h2>`;
+  if(ph === 'error') info = `<h2>No s'ha pogut carregar cap cançó</h2><p>Comprova la connexió a internet.</p><div class="btns"><button class="pri" data-act="retry">Torna-ho a provar</button></div>`;
+  if(ph === 'play') info = `<p class="kicker">Torn de ${esc(p.name)}</p><h2>Quan va sortir aquesta cançó?</h2>
+    <p>${p.local || !p.online ? 'Toca a la línia on creus que va i confirma.' : 'Col·loca-la des del mòbil (o toca la línia d\'aquí sota).'}</p>
+    <div class="btns"><button class="ghost" data-act="pp">${S.playing ? 'Pausa' : 'Reprodueix'}</button>
+    ${S.sel >= 0 ? '<button class="pri" data-act="confirm">Confirma la posició</button>' : ''}
+    <button class="ghost" data-act="skip" ${p.tokens ? '' : 'disabled'}>Salta la cançó (−1 fitxa)</button></div>`;
+  if(ph === 'reveal' || ph === 'end'){
+    label = r.song.art ? `<img src="${esc(r.song.art)}" alt="">` : esc(r.song.y);
+  }
+  if(ph === 'reveal'){
+    const who = S.players.find(x => x.id === r.pid);
+    info = `<p class="kicker ${r.ok ? 'ok' : 'ko'}">${r.ok ? 'Correcte! Carta per a ' : 'Fallat! Sense carta per a '}${esc(who && who.name)}</p>
+    <div class="yr">${esc(r.song.y)}</div><p class="song"><b>${esc(r.song.t)}</b><br>${esc(r.song.a)}</p>
+    <div class="btns">${r.bonus ? '<span class="kicker ok">+1 fitxa!</span>' : '<button class="ghost" data-act="bonus">Ha encertat títol i artista: +1 fitxa</button>'}
+    <button class="pri" data-act="next">${S.winner ? 'Veure qui guanya' : 'Següent torn'}</button></div>`;
+  }
+  if(ph === 'end') info = `<p class="kicker ok">Tenim guanyador!</p><h2>${esc(win ? win.name : '—')}</h2><p>${win ? win.cards.length : 0} cartes a la línia del temps.</p><div class="btns"><button class="pri" data-act="again">Nova partida</button></div>`;
+  const shown = ph === 'end' && win ? win : (S.players.find(x => r && x.id === r.pid && ph === 'reveal') || p);
+  const board = S.players.map((x, i) => `<li class="${i === S.turn ? 'cur' : ''}"><div class="nm"><span><i class="dot ${x.local || x.online ? 'on' : ''}" style="display:inline-block"></i> ${esc(x.name)}</span><span>${x.cards.length}/${S.target}</span></div>
+    <div class="meter"><i style="width:${Math.min(100, x.cards.length / S.target * 100)}%"></i></div><span class="tok">${x.tokens} ${x.tokens === 1 ? 'fitxa' : 'fitxes'}</span></li>`).join('');
+  return `<header class="bar"><span class="logo sm">Cronòfon</span>${S.code ? `<span class="mini">${qrImg(joinUrl(), 3)}<span>Sala <b>${esc(S.code)}</b></span></span>` : ''}</header>
+  <main class="game">
+    <section class="stage"><div class="disc ${S.playing && ph === 'play' ? 'spin' : ''} ${ph === 'reveal' || ph === 'end' ? 'rev' : ''}"><div class="label">${label}</div></div><div class="info">${info}</div></section>
+    <aside class="score"><h3>Marcador · objectiu ${S.target}</h3><ol>${board}</ol></aside>
+  </main>
+  <section class="tlwrap"><h3>Línia de ${esc(shown.name)}</h3>${tl(shown.cards, ph === 'play', S.sel, 'h', ph === 'reveal' && r.ok ? r.song : null)}</section>`;
+}
+
+/* ---------------- MÒBIL (jugador) ---------------- */
+const P = { id: LS.get('cf.id', '') || rid(), name: LS.get('cf.name', ''), joined: false, connected: false, s: null, sel: -1, status: '', peer: null, conn: null, retry: 0 };
+LS.set('cf.id', P.id);
+function playerNet(){
+  if(!window.Peer){ P.status = 'No s\'ha pogut carregar el sistema de connexió. Comprova internet i recarrega.'; render(); return; }
+  if(P.peer){ try{ P.peer.destroy(); }catch(e){} }
+  P.status = 'Connectant amb la sala ' + room + '…'; render();
+  const pr = P.peer = new Peer();
+  pr.on('open', () => {
+    const c = P.conn = pr.connect(PREFIX + room.toLowerCase(), { reliable: true });
+    c.on('open', () => { P.connected = true; P.retry = 0; c.send({ t: 'hello', id: P.id, name: P.name }); render(); });
+    c.on('data', d => {
+      if(!d || typeof d !== 'object') return;
+      if(d.t === 'full'){ P.status = 'La sala és plena.'; P.connected = false; render(); return; }
+      if(d.t === 'state' && d.s){ const prev = P.s; P.s = d.s; if(d.s.phase !== 'play' || !prev || prev.turn !== d.s.turn || prev.phase !== 'play') P.sel = -1; render(); }
+    });
+    c.on('close', lost);
+  });
+  pr.on('error', e => {
+    if(e.type === 'peer-unavailable'){ P.connected = false; P.status = 'No trobo la sala ' + room + '. Potser la pantalla principal s\'ha tancat o el codi no és correcte.'; render(); setTimeout(playerNet, 4000); return; }
+    lost();
+  });
+}
+function lost(){
+  if(P.connected === false && P.retry > 0) return;
+  P.connected = false; P.retry++; P.status = 'Connexió perduda. Reconnectant…'; render();
+  setTimeout(() => { P.retry = 0; playerNet(); }, 2000);
+}
+const send = m => { try{ if(P.conn && P.conn.open) P.conn.send(m); }catch(e){} };
+
+function phoneView(){
+  if(!P.joined) return `<main class="phone"><h1 class="logo">Cronòfon</h1><div class="ptop"><p>Entres a la sala <b>${esc(room)}</b></p>
+    <form class="join-form" data-form="join"><label for="pname">Com et dius?</label><input id="pname" maxlength="18" value="${esc(P.name)}" autocomplete="nickname" required><button class="big pri">Entra a jugar</button></form></div></main>`;
+  const s = P.s;
+  if(!P.connected || !s) return `<main class="phone"><span class="logo sm">Cronòfon</span><div class="ptop"><p>${esc(P.status || 'Connectant…')}</p></div></main>`;
+  const me = s.players.find(p => p.id === P.id), cur = s.players[s.turn], mine = !!(cur && me && cur.id === me.id);
+  const win = s.players.find(p => p.id === s.winner);
+  let top = '';
+  if(s.phase === 'setup') top = `<h2>Ets dins, ${esc(me && me.name)}!</h2><p>Espera que la pantalla gran comenci la partida.</p><ul class="plist">${s.players.map(p => `<li><i class="dot ${p.online ? 'on' : ''}"></i>${esc(p.name)}${p.id === P.id ? ' (tu)' : ''}</li>`).join('')}</ul>`;
+  else if(s.phase === 'load') top = `<h2>${mine ? 'Ara et toca a tu!' : 'Torn de ' + esc(cur && cur.name)}</h2><p>Buscant la propera cançó…</p>`;
+  else if(s.phase === 'error') top = `<p>La pantalla gran té problemes per carregar cançons…</p>`;
+  else if(s.phase === 'play') top = mine ? `<h2>És el teu torn!</h2><p>Escolta la cançó i toca a la teva línia on creus que va.</p>` : `<h2>Torn de ${esc(cur && cur.name)}</h2><p>Escolta i pensa: tu l'encertaries?</p>`;
+  else if(s.phase === 'reveal' && s.reveal){ const r = s.reveal, who = s.players.find(p => p.id === r.pid);
+    top = `<p class="kicker ${r.ok ? 'ok' : 'ko'}">${esc(who && who.name)} ${r.ok ? 'ho ha encertat!' : 'ha fallat'}</p><div class="rcard"><b>${esc(r.song.y)}</b><span>${esc(r.song.t)}</span><small class="small">${esc(r.song.a)}</small></div>`; }
+  else if(s.phase === 'end') top = `<h2>${win && win.id === P.id ? 'Has guanyat!' : 'Guanya ' + esc(win ? win.name : '—')}</h2><p>Bona partida!</p>`;
+  const act = s.phase === 'play' && mine;
+  const dock = act ? `<div class="dock"><button class="big pri" data-act="pconfirm" ${P.sel < 0 ? 'disabled' : ''}>${P.sel < 0 ? 'Toca un espai de la línia' : 'Confirma la posició'}</button>
+    <button class="ghost" data-act="pskip" ${me.tokens ? '' : 'disabled'}>Salta la cançó (−1 fitxa)</button></div>` : '';
+  return `<main class="phone"><header class="pbar"><span class="logo sm">Cronòfon</span><span>${me ? `${me.cards.length}/${s.target} cartes · ${me.tokens} ${me.tokens === 1 ? 'fitxa' : 'fitxes'}` : ''}</span></header>
+    <section class="ptop">${top}</section>
+    ${me && s.phase !== 'setup' ? `<section><h3>La teva línia del temps</h3>${tl(me.cards, act, P.sel, 'v')}</section>` : ''}${dock}</main>`;
+}
+
+/* ---------------- comú ---------------- */
+function render(){
+  const a = document.activeElement, id = a && a.id;
+  let st = null; try{ st = a && a.selectionStart; }catch(e){}
+  const keep = document.querySelector('.tl.h'), sx = keep ? keep.scrollLeft : 0;
+  app.innerHTML = ROLE === 'host' ? (S.phase === 'setup' ? setupView() : gameView()) : phoneView();
+  const t = document.querySelector('.tl.h'); if(t) t.scrollLeft = sx;
+  if(id){ const n = document.getElementById(id); if(n){ n.focus(); try{ if(st != null) n.setSelectionRange(st, st); }catch(e){} } }
+}
+
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-act],[data-slot]'); if(!b || b.disabled) return;
+  if(b.dataset.slot != null){ const i = +b.dataset.slot; if(ROLE === 'host') S.sel = i; else P.sel = i; render(); return; }
+  const a = b.dataset.act, v = b.dataset.v;
+  if(ROLE === 'phone'){
+    if(a === 'pconfirm' && P.sel >= 0){ send({ t: 'place', idx: P.sel }); P.sel = -1; render(); }
+    if(a === 'pskip') send({ t: 'skip' });
+    return;
+  }
+  if(a === 'copy'){ const u = joinUrl(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => { b.textContent = 'Copiat!'; }, () => { b.textContent = u; }); }
+  if(a === 'rm'){ const p = S.players.find(p => p.id === b.dataset.id); if(p && p.conn){ try{ p.conn.close(); }catch(err){} } S.players = S.players.filter(x => x !== p); render(); sync(); }
+  if(a === 'dec'){ const d = +v; S.decs.has(d) ? S.decs.delete(d) : S.decs.add(d); save(); render(); }
+  if(a === 'lang'){ S.langs.has(v) ? S.langs.delete(v) : S.langs.add(v); save(); render(); }
+  if(a === 'start') startGame();
+  if(a === 'pp'){ if(aud.paused) aud.play().catch(() => {}); else aud.pause(); }
+  if(a === 'confirm' && S.sel >= 0 && S.phase === 'play') place(S.sel);
+  if(a === 'skip' && S.phase === 'play') skip();
+  if(a === 'bonus' && S.reveal && !S.reveal.bonus){ const p = S.players.find(x => x.id === S.reveal.pid); if(p) p.tokens = Math.min(5, p.tokens + 1); S.reveal.bonus = true; render(); sync(); }
+  if(a === 'next') advance();
+  if(a === 'retry') nextSong();
+  if(a === 'again'){ S.phase = 'setup'; S.winner = null; S.reveal = null; for(const p of S.players){ p.cards = []; p.tokens = 2; } render(); sync(); }
+});
+app.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target.dataset.form;
+  if(f === 'add'){ const n = S.draft.trim().slice(0, 18); if(!n) return; S.players.push({ id: rid(), name: n, cards: S.phase === 'setup' ? [] : [S.deck.pop()].filter(Boolean), tokens: 2, local: true }); S.draft = ''; render(); sync(); }
+  if(f === 'join'){ const n = $('#pname').value.replace(/\s+/g, ' ').trim().slice(0, 18); if(!n) return; P.name = n; LS.set('cf.name', n); P.joined = true; playerNet(); }
+});
+app.addEventListener('input', e => {
+  if(e.target.id === 'addname') S.draft = e.target.value;
+  if(e.target.id === 'custom'){ S.custom = e.target.value; save(); const sm = e.target.closest('.panel').querySelector('p.small:last-child'); if(sm) sm.textContent = pool().length + ' cançons disponibles'; }
+});
+app.addEventListener('change', e => {
+  if(e.target.id === 'target'){ S.target = +e.target.value; save(); }
+  if(e.target.id === 'only'){ S.onlyCustom = e.target.checked; save(); render(); }
+  if(e.target.id === 'custom') render();
+});
+aud.addEventListener('play', () => { S.playing = true; render(); });
+aud.addEventListener('pause', () => { S.playing = false; render(); });
+aud.addEventListener('ended', () => { S.playing = false; render(); });
+aud.addEventListener('error', () => { if(S.phase === 'play'){ S.playing = false; render(); } });
+
+if(ROLE === 'host') hostNet();
+else if(P.name){ P.joined = true; playerNet(); }
+render();
+}
+</script>
+</body>
+</html>
