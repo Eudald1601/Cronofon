@@ -483,16 +483,35 @@ function jsonp(url, ms){
     document.head.appendChild(sc);
   });
 }
-async function findPreview(s){
-  const d = await jsonp('https://itunes.apple.com/search?media=music&entity=song&limit=15&country=ES&term=' + encodeURIComponent(s.a + ' ' + s.t), 8000);
-  if(!d || !Array.isArray(d.results)) return null;
+function pick(list, s, get){
   const na = norm(s.a).split(' ').filter(w => w.length > 2 && w !== 'the')[0] || norm(s.a);
   const nt = norm(s.t).split(' ').slice(0, 2).join(' ');
-  const ok = d.results.filter(r => r.previewUrl && /^https:/.test(r.previewUrl));
-  const r = ok.find(r => norm(r.artistName).includes(na) && norm(r.trackName).includes(nt)) || ok.find(r => norm(r.artistName).includes(na));
+  const ok = list.filter(r => /^https:/.test(get(r).url || ''));
+  const r = ok.find(r => norm(get(r).artist).includes(na) && norm(get(r).title).includes(nt)) || ok.find(r => norm(get(r).artist).includes(na));
+  return r ? get(r) : null;
+}
+async function getJSON(url, ms){
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms);
+  try{ const r = await fetch(url, { signal: ctl.signal }); if(!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally{ clearTimeout(tm); }
+}
+const itGet = r => ({ url: r.previewUrl, artist: r.artistName, title: r.trackName, art: String(r.artworkUrl100 || '').replace('100x100', '400x400') });
+const dzGet = r => ({ url: r.preview, artist: r.artist && r.artist.name, title: r.title, art: r.album && r.album.cover_medium || '' });
+async function findPreview(s){
+  const q = encodeURIComponent(s.a + ' ' + s.t);
+  const it = 'https://itunes.apple.com/search?media=music&entity=song&limit=15&country=ES&term=' + q;
+  let d = null;
+  try{ d = await getJSON(it, 7000); }catch(e){ S.diag = 'Apple (fetch): ' + (e.name === 'AbortError' ? 'temps esgotat' : e.message); }
+  if(!d) d = await jsonp(it, 7000);
+  let r = d && Array.isArray(d.results) ? pick(d.results, s, itGet) : null;
+  if(!r){
+    const dz = await jsonp('https://api.deezer.com/search?output=jsonp&limit=15&q=' + encodeURIComponent('artist:"' + s.a + '" track:"' + s.t + '"'), 7000)
+      || await jsonp('https://api.deezer.com/search?output=jsonp&limit=15&q=' + q, 7000);
+    r = dz && Array.isArray(dz.data) ? pick(dz.data, s, dzGet) : null;
+    if(!dz) S.diag = (S.diag ? S.diag + ' · ' : '') + 'Deezer: sense resposta';
+  }
   if(!r) return null;
-  const art = String(r.artworkUrl100 || '');
-  return { url: r.previewUrl, art: /^https:/.test(art) ? art.replace('100x100', '400x400') : '' };
+  return { url: r.url, art: /^https:/.test(r.art || '') ? r.art : '' };
 }
 
 function startGame(){
@@ -580,10 +599,10 @@ function gameView(){
   const win = S.players.find(x => x.id === S.winner);
   let label = '?', info = '';
   if(ph === 'load') info = `<p class="kicker">Torn de ${esc(p.name)}</p><h2>Buscant cançó…</h2>`;
-  if(ph === 'error') info = `<h2>No s'ha pogut carregar cap cançó</h2><p>Comprova la connexió a internet.</p><div class="btns"><button class="pri" data-act="retry">Torna-ho a provar</button></div>`;
+  if(ph === 'error') info = `<h2>No s'ha pogut carregar cap cançó</h2><p>Comprova la connexió a internet o desactiva el bloquejador de contingut del navegador.</p>${S.diag ? `<p class="small">Detall: ${esc(S.diag)}</p>` : ''}<div class="btns"><button class="pri" data-act="retry">Torna-ho a provar</button></div>`;
   if(ph === 'play') info = `<p class="kicker">Torn de ${esc(p.name)}</p><h2>Quan va sortir aquesta cançó?</h2>
     <p>${p.local || !p.online ? 'Toca a la línia on creus que va i confirma.' : 'Col·loca-la des del mòbil (o toca la línia d\'aquí sota).'}</p>
-    <div class="btns"><button class="ghost" data-act="pp">${S.playing ? 'Pausa' : 'Reprodueix'}</button>
+    <div class="btns"><button class="${S.playing ? 'ghost' : 'pri'}" data-act="pp">${S.playing ? 'Pausa' : '▶ Reprodueix'}</button>
     ${S.sel >= 0 ? '<button class="pri" data-act="confirm">Confirma la posició</button>' : ''}
     <button class="ghost" data-act="skip" ${p.tokens ? '' : 'disabled'}>Salta la cançó (−1 fitxa)</button></div>`;
   if(ph === 'reveal' || ph === 'end'){
@@ -685,7 +704,7 @@ app.addEventListener('click', e => {
   if(a === 'dec'){ const d = +v; S.decs.has(d) ? S.decs.delete(d) : S.decs.add(d); save(); render(); }
   if(a === 'lang'){ S.langs.has(v) ? S.langs.delete(v) : S.langs.add(v); save(); render(); }
   if(a === 'start') startGame();
-  if(a === 'pp'){ if(aud.paused) aud.play().catch(() => {}); else aud.pause(); }
+  if(a === 'pp'){ if(aud.paused){ if(!aud.src && S.cur) aud.src = S.cur.url; aud.play().catch(err => { S.diag = 'Àudio: ' + err.message; render(); }); } else aud.pause(); }
   if(a === 'confirm' && S.sel >= 0 && S.phase === 'play') place(S.sel);
   if(a === 'skip' && S.phase === 'play') skip();
   if(a === 'bonus' && S.reveal && !S.reveal.bonus){ const p = S.players.find(x => x.id === S.reveal.pid); if(p) p.tokens = Math.min(5, p.tokens + 1); S.reveal.bonus = true; render(); sync(); }
